@@ -1,20 +1,19 @@
-//! Adobe-style Adaptive Color transform representation:
+//! Adaptive Color transform representation (DNG 1.7-style PGTM + 3D RGBTs):
 //!
 //! 1. **Profile Gain Table Map (PGTM)**: a dense 2D spatial grid of 1D
 //!    log-luminance gain curves (default `128 × 96` landscape / `96 × 128`
 //!    portrait × `33` entries, 12,288 local tone curves) applied in linear
 //!    Rec.2020 as a pure luminance gain (`rgb *= exp2(log_gain * amount)`),
 //!    preserving raw hues and full HDR headroom.
-//! 2. **Three Semantic 3D RGB Lookup Tables (RGBTs)**: `33 × 33 × 33`
-//!    tetrahedral 3D LUTs — **Global**, optional **Sky**, and optional
-//!    **Subject** — indexed through a smooth zero-preserving log shaper
-//!    covering `[-7.0, +5.0]` stops around mid grey (`0.18`), blended via
-//!    compact `256 × 192` `u8` Sky and Subject masks.
+//! 2. **Up to three `33 × 33 × 33` 3D RGB Lookup Tables (RGBTs)**: tetrahedral
+//!    3D LUTs — **Global**, optional **Sky**, and optional **Subject** —
+//!    indexed through a smooth zero-preserving log shaper covering
+//!    `[-7.0, +5.0]` stops around mid grey (`0.18`), blended via compact
+//!    `256 × 192` `u8` Sky and Subject masks.
 //!
-//! Both Stage 1 (edge-aware analytical + semantic masks) and a future
-//! Stage 2 neural predictor output this exact `AdaptiveMap`. The CPU
-//! reference (`AdaptiveMap::apply`) and the viewport WGSL shader evaluate
-//! the same `f16`-quantized tables line-for-line.
+//! Both the MIT-Adobe FiveK neural predictor and the offline fallback output
+//! this exact `AdaptiveMap`. The CPU reference (`AdaptiveMap::apply`) and the
+//! viewport WGSL shader evaluate the same `f16`-quantized tables line-for-line.
 
 use std::io::{Read, Write};
 

@@ -1,24 +1,19 @@
-//! Stage 1 Adaptive Color generator: builds an Adobe-style [`AdaptiveMap`]
-//! from the developed linear Rec.2020 scene and optional semantic masks
-//! (`Subject` BiRefNet, `Sky` EoMT-S + gate, `People` SAM 3):
+//! Adaptive Color generator: builds an [`AdaptiveMap`] from the developed
+//! linear Rec.2020 scene using either the optional MIT-Adobe FiveK
+//! Image-Adaptive 3D LUT neural predictor or a restrained offline fallback.
 //!
-//! 1. **Edge-aware `128 × 96 × 33` Profile Gain Table Map (PGTM)**
-//!    (landscape `128×96`, portrait `96×128` = 12,288 local tone curves):
-//!    uses a fast self-guided filter on log-luminance so dark foregrounds
-//!    lift and bright highlights/skies recover along sharp object edges
-//!    with zero halos, with per-curve monotonicity enforcement.
-//! 2. **Per-hue Oklab `33 × 33 × 33` 3D RGB Lookup Tables (RGBTs)**:
-//!    - **Global RGBT**: scene-adaptive vibrance, natural foliage/sky-blue
-//!      refinement, skin-tone hue guard, and subtle tonal color harmony.
-//!    - **Sky RGBT** (when sky mask present): deepens washed-out blue skies
-//!      while preserving crisp white clouds and enriching sunset hues.
-//!    - **Subject RGBT** (when subject/person mask present): healthy skin
-//!      protection and crisp subject color separation from the background.
-//! 3. **Compact `256 × 192` `u8` Sky & Subject masks** packed right inside
-//!    the self-contained `.greycard/<raw>.adaptive.gcap` aside.
-//!
-//! A future Stage 2 neural predictor can output the exact same
-//! [`AdaptiveMap`] with zero renderer or sidecar changes.
+//! - **FiveK neural path (`AdaptiveLut`, `build_adaptive_map_with_fivek`)**:
+//!   runs the Apache-2.0 Image-Adaptive 3D LUT classifier (Hui Zeng et al.,
+//!   `HuiZeng/Image-Adaptive-3DLUT`, ONNX export by `square-zero-labs/image_adaptive_3dlut`)
+//!   on a `256 × 256` sRGB preview, fuses three learned `33 × 33 × 33` MIT-Adobe
+//!   FiveK Expert C basis LUTs, lifts the fused LUT into linear Rec.2020 via
+//!   the closed-form inverse of Narkowicz ACES with anchored deep blacks, and
+//!   pairs it with a gentle local-only edge-aware `128 × 96 × 33` Profile Gain
+//!   Table Map (PGTM).
+//! - **Offline fallback (`build_adaptive_map`)**: builds an edge-aware
+//!   `128 × 96 × 33` PGTM plus a restrained global `33³` RGBT (and optional
+//!   semantic Sky/Subject RGBTs + `256 × 192` `u8` masks when provided),
+//!   packed inside `.greycard/<raw>.adaptive.gcap`.
 
 use greycard_core::RgbSpace;
 use greycard_core::adaptive_map::{
